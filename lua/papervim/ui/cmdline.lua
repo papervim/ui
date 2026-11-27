@@ -24,12 +24,14 @@ local function get_win()
       height = 1,
       style = "minimal",
     })
+    vim.wo[win].conceallevel = 3
   end
   return win
 end
 
-local offset = 0
+local last_indent = 0
 local prompt_mark
+local conceal_mark
 local last_prompt
 local last_confirm
 
@@ -48,26 +50,24 @@ return {
       last_confirm = nil
     end
     last_prompt = prompt
+    last_indent = indent
 
     local win = get_win()
 
     ---@type [string, integer | string][]
-    local prompt_virt_text
-    local prefix = ""
+    local prompt_virt_text = {}
+    local concealed_prefix = nil
     if firstc == ":" then
       vim.treesitter.start(buf, "vim")
-
       local text = utils.concat_content(content)
       local is_lua = text:match "^%s*lua%s+" or text:match "^%s*luado%s+" or text:match "^%s*="
       prompt_virt_text = { is_lua and { "  ", "MiniIconsGreen" } or { "  ", "MiniIconsCyan" } }
     elseif firstc == "=" then
       vim.treesitter.start(buf, "vim")
-
-      prompt_virt_text = { { "  ", "MiniIconsCyan" } }
-      prefix = "="
+      prompt_virt_text = { { "  ", "MiniIconsCyan" }, { "=", "Operator" } }
+      concealed_prefix = "eval "
     else
       vim.treesitter.stop(buf)
-
       if last_confirm then
         prompt_virt_text = vim.tbl_map(function(entry)
           local _, text, hl = unpack(entry)
@@ -78,22 +78,25 @@ return {
       table.insert(prompt_virt_text, { firstc == "" and prompt or firstc, hl })
     end
 
-    local prefix_len = vim.fn.strdisplaywidth(prefix)
-    offset = vim.iter(prompt_virt_text):fold(indent + prefix_len, function(acc, entry)
-      return acc + vim.fn.strdisplaywidth(entry[1])
-    end)
-
     local cursor = utils.cursor(buf)
-    cursor.append((' '):rep(offset - prefix_len))
-    cursor.append(prefix)
+    cursor.append((' '):rep(indent))
+    if concealed_prefix then
+      cursor.append(concealed_prefix)
+      vim.api.nvim_buf_set_extmark(buf, utils.ns, 0, indent, {
+        end_col = #concealed_prefix,
+        conceal = "",
+        id = conceal_mark
+      })
+    end
     cursor.render(content)
     cursor.append ' '
     prompt_mark = vim.api.nvim_buf_set_extmark(buf, utils.ns, 0, 0, {
       virt_text = prompt_virt_text,
-      virt_text_pos = "overlay",
+      virt_text_pos = "inline",
+      right_gravity = false,
       id = prompt_mark,
     })
-    vim.api.nvim_win_set_cursor(win, { 1, pos + offset })
+    vim.api.nvim_win_set_cursor(win, { 1, pos + indent })
     vim.api.nvim__redraw {
       win = win,
       cursor = true,
@@ -104,7 +107,7 @@ return {
   ---@param _level integer
   cmdline_pos = function(pos, _level)
     if win then
-      vim.api.nvim_win_set_cursor(win, { 1, pos + offset })
+      vim.api.nvim_win_set_cursor(win, { 1, pos + last_indent })
       vim.api.nvim__redraw {
         win = win,
         cursor = true,
