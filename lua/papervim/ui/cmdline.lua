@@ -61,6 +61,7 @@ return {
       vim.treesitter.start(buf, "vim")
       local text = utils.concat_content(content)
       local is_lua = text:match "^%s*lua%s+" or text:match "^%s*luado%s+" or text:match "^%s*="
+      if is_lua then vim.treesitter.get_parser(buf, "lua") end
       prompt_virt_text = { is_lua and { "  ", "MiniIconsGreen" } or { "  ", "MiniIconsCyan" } }
     elseif firstc == "=" then
       vim.treesitter.start(buf, "vim")
