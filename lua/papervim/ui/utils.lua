@@ -12,7 +12,7 @@ local function cursor(buf)
   local function append(text, hl)
     local lines = vim.split(text, "\n", {})
     vim.api.nvim_buf_set_text(buf, row, col, row, -1, { lines[1] })
-    vim.api.nvim_buf_set_lines(buf, row + 1, -1, false, { unpack(lines, 2) })
+    vim.api.nvim_buf_set_lines(buf, row + 1, -1, false, vim.list_slice(lines, 2))
     local end_row = row + #lines - 1
     local end_col = #lines[#lines]
     if #lines == 1 then end_col = col + end_col end
