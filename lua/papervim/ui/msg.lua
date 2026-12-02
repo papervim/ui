@@ -226,6 +226,11 @@ local function update(id, content, kind, history)
     scope = "local",
   })
 
+  vim.api.nvim__redraw {
+    win = win,
+    flush = true,
+  }
+
   local timer = assert(vim.uv.new_timer())
   timer:start(timeout, 0, function()
     vim.schedule(function() delete_item(id, false) end)
